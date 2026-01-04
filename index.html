@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>Ghost AR - Audio Enabled</title>
+    <script src="https://aframe.io/releases/1.2.0/aframe.min.js"></script>
+    <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js"></script>
+    <script>
+      // 緑背景を透明にする特殊設定（シェーダー）
+      AFRAME.registerShader('chromakey', {
+        schema: {
+          src: {type: 'map'},
+          color: {type: 'color', default: {r: 0, g: 1, b: 0}}
+        },
+        init: function(data) {
+          this.material = new THREE.ShaderMaterial({
+            uniforms: {
+              tex: {value: null},
+              color: {value: new THREE.Color(data.color)}
+            },
+            vertexShader: `
+              varying vec2 vUv;
+              void main() {
+                vUv = uv;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+              }
+            `,
+            fragmentShader: `
+              uniform sampler2D tex;
+              varying vec2 vUv;
+              void main() {
+                vec4 tColor = texture2D(tex, vUv);
+                float greenDiff = tColor.g - max(tColor.r, tColor.b);
+                if (greenDiff > 0.1) { discard; }
+                gl_FragColor = tColor;
+              }
+            `,
+            transparent: true
+          });
+        },
+        update: function(data) {
+          this.material.uniforms.tex.value = new THREE.VideoTexture(data.src);
+        }
+      });
+    </script>
+    <style>
+      /* 画面上に出る「タップして開始」の案内デザイン */
+      #tap-instruction {
+        position: fixed;
+        bottom: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(0, 0, 0, 0.7);
+        color: white;
+        padding: 10px 20px;
+        border-radius: 25px;
+        font-family: sans-serif;
+        z-index: 999;
+        pointer-events: none; /* 下のクリックを邪魔しない */
+      }
+    </style>
+  </head>
+  <body style="margin: 0; overflow: hidden;">
+    <div id="tap-instruction">画面をタップして音声ON</div>
+
+    <a-scene embedded arjs="sourceType: webcam; debugUIEnabled: false; detectionMode: mono_and_matrix; matrixCodeType: 3x3;">
+      
+      <a-assets>
+        <video id="ghost-video" src="ghost_talk.mp4" loop="true" crossorigin="anonymous" webkit-playsinline playsinline></video>
+      </a-assets>
+
+      <a-marker type="barcode" value="20">
+        <a-entity
+          geometry="primitive: plane; width: 3.0; height: 3.0"
+          material="shader: chromakey; src: #ghost-video"
+          rotation="-90 0 0"
+          position="0 0.5 0">
+        </a-entity>
+      </a-marker>
+
+      <a-entity camera></a-entity>
+    </a-scene>
+
+    <script>
+      // 画面をタップした時に動画と音声を再生する
+      window.addEventListener('click', function () {
+        const video = document.querySelector('#ghost-video');
+        video.play();
+        // 再生が始まったら案内を消す
+        document.getElementById('tap-instruction').style.display = 'none';
+      });
+    </script>
+  </body>
+</html>
